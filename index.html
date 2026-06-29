@@ -1,0 +1,3596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScholarNote - Research Paper Assistant</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  
+  <!-- Marked.js (Markdown Renderer) -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <!-- D3.js (For Mind Map Visualization) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+
+  <!-- PptxGenJS (For Client-side PowerPoint Export) -->
+  <script src="https://cdn.jsdelivr.net/gh/gitbrent/PptxGenJS@3.12.0/dist/pptxgen.bundle.js"></script>
+
+  <style>
+    /* DESIGN SYSTEM & VARIABLES */
+    :root {
+      --bg-body: #080c14;
+      --bg-panel: #0f1626;
+      --bg-panel-hover: #162035;
+      --bg-input: #1b263e;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --border-color-active: rgba(99, 102, 241, 0.4);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      
+      --accent-indigo: #6366f1;
+      --accent-cyan: #06b6d4;
+      --gradient-accent: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%);
+      --gradient-primary: linear-gradient(135deg, #101b35 0%, #070b16 100%);
+      
+      --status-connected: #10b981;
+      --status-disconnected: #ef4444;
+      --status-warning: #f59e0b;
+      
+      --transition-fast: 0.15s ease;
+      --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* GLOBAL RESET */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-primary);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* TYPOGRAPHY */
+    h1, h2, h3, h4 {
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    /* SCROLLBARS */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /* HEADER */
+    header {
+      height: 64px;
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 100;
+      flex-shrink: 0;
+    }
+
+    .header-logo-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--gradient-accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.35);
+    }
+
+    .logo-icon svg {
+      width: 18px;
+      height: 18px;
+      fill: white;
+    }
+
+    .logo-text {
+      font-size: 1.25rem;
+      font-weight: 700;
+      background: var(--gradient-accent);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .api-key-container {
+      display: flex;
+      align-items: center;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 3px 8px;
+      gap: 8px;
+      transition: var(--transition-fast);
+    }
+
+    .api-key-container:focus-within {
+      border-color: var(--border-color-active);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+    }
+
+    .api-key-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.875rem;
+      width: 220px;
+      padding: 4px;
+    }
+
+    .api-key-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn-connect {
+      background: var(--gradient-accent);
+      color: white;
+      border: none;
+      outline: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .btn-connect:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+
+    .btn-connect:active {
+      transform: translateY(0);
+    }
+
+    .btn-connect:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: rgba(239, 68, 68, 0.1);
+      color: var(--status-disconnected);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+
+    .status-badge.connected {
+      background: rgba(16, 185, 129, 0.1);
+      color: var(--status-connected);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: currentColor;
+    }
+
+    .model-selector-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .model-select {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+      outline: none;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .model-select:focus {
+      border-color: var(--border-color-active);
+    }
+
+    /* WORKSPACE */
+    .workspace {
+      display: flex;
+      flex: 1;
+      height: calc(100vh - 64px);
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* SIDEBARS & PANELS */
+    .sidebar {
+      background-color: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      position: relative;
+      transition: width var(--transition-normal), opacity var(--transition-normal);
+    }
+
+    #left-sidebar {
+      width: 290px;
+      min-width: 220px;
+      max-width: 450px;
+      border-right: 1px solid var(--border-color);
+    }
+
+    #right-chat {
+      width: 420px;
+      min-width: 320px;
+      max-width: 600px;
+      border-left: 1px solid var(--border-color);
+    }
+
+    .sidebar.collapsed {
+      width: 0px !important;
+      min-width: 0px !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .resizer {
+      width: 6px;
+      height: 100%;
+      cursor: col-resize;
+      background-color: transparent;
+      transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
+      z-index: 10;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .resizer:hover, .resizer.dragging {
+      background-color: var(--accent-indigo);
+      box-shadow: 0 0 10px rgba(99, 102, 241, 0.8);
+    }
+
+    body.resizing {
+      user-select: none;
+      cursor: col-resize;
+    }
+
+    body.resizing iframe {
+      pointer-events: none;
+    }
+
+    body.resizing .sidebar {
+      transition: none !important;
+    }
+
+    /* SIDEBAR HEADERS */
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title svg {
+      width: 16px;
+      height: 16px;
+      color: var(--accent-cyan);
+    }
+
+    .panel-action-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      transition: var(--transition-fast);
+    }
+
+    .panel-action-btn:hover {
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+    }
+
+    /* COLLAPSED BAR OVERLAYS */
+    .collapsed-tab {
+      position: absolute;
+      top: 15px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 0 8px 8px 0;
+      width: 32px;
+      height: 38px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 90;
+      color: var(--text-secondary);
+      box-shadow: 2px 2px 10px rgba(0,0,0,0.3);
+      transition: var(--transition-fast);
+    }
+
+    #left-collapsed-tab {
+      left: 0;
+    }
+
+    #right-collapsed-tab {
+      right: 0;
+      border-radius: 8px 0 0 8px;
+    }
+
+    .collapsed-tab:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-panel-hover);
+    }
+
+    /* LIBRARY: UPLOAD SECTION */
+    .upload-section {
+      padding: 16px;
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border-color);
+      border-radius: 12px;
+      padding: 20px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: var(--transition-normal);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent-indigo);
+      background-color: rgba(99, 102, 241, 0.04);
+    }
+
+    .dropzone-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.03);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      transition: var(--transition-fast);
+    }
+
+    .dropzone:hover .dropzone-icon {
+      color: var(--accent-indigo);
+      transform: translateY(-2px);
+    }
+
+    .dropzone-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .dropzone-text {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .dropzone-text span {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    /* LIBRARY: DOCUMENT LIST */
+    .document-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .document-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      gap: 12px;
+      transition: var(--transition-fast);
+      position: relative;
+    }
+
+    .document-item:hover {
+      background-color: var(--bg-panel-hover);
+    }
+
+    .document-item.active {
+      background-color: rgba(99, 102, 241, 0.08);
+      border-color: var(--border-color-active);
+    }
+
+    .doc-icon-container {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background-color: rgba(255, 255, 255, 0.03);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .document-item.active .doc-icon-container {
+      background-color: rgba(99, 102, 241, 0.15);
+      color: var(--accent-indigo);
+    }
+
+    .doc-icon-container svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .doc-details {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .doc-name {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .doc-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .doc-status-badge {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .doc-status-badge.processing {
+      background-color: rgba(245, 158, 11, 0.1);
+      color: var(--status-warning);
+    }
+
+    .doc-status-badge.success {
+      background-color: rgba(16, 185, 129, 0.1);
+      color: var(--status-connected);
+    }
+
+    .doc-status-badge.error {
+      background-color: rgba(239, 68, 68, 0.1);
+      color: var(--status-disconnected);
+    }
+
+    .btn-delete-doc {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition-fast);
+      opacity: 0;
+      flex-shrink: 0;
+    }
+
+    .document-item:hover .btn-delete-doc {
+      opacity: 1;
+    }
+
+    .btn-delete-doc:hover {
+      background-color: rgba(239, 68, 68, 0.1);
+      color: var(--status-disconnected);
+    }
+
+    /* CENTER PANEL: DOCUMENT VIEWER */
+    #center-viewer {
+      flex: 1;
+      height: 100%;
+      background-color: var(--bg-body);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .viewer-header {
+      height: 52px;
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      flex-shrink: 0;
+    }
+
+    .viewer-title {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 70%;
+    }
+
+    .viewer-title svg {
+      width: 14px;
+      height: 14px;
+      color: var(--accent-cyan);
+    }
+
+    .viewer-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .viewer-container {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #0d111a;
+    }
+
+    .viewer-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background-color: #1e293b;
+    }
+
+    /* EMPTY STATE */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px;
+      max-width: 440px;
+      gap: 18px;
+    }
+
+    .empty-state-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(6, 182, 212, 0.1) 100%);
+      border: 1px solid rgba(255,255,255,0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-cyan);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    }
+
+    .empty-state-icon svg {
+      width: 32px;
+      height: 32px;
+    }
+
+    .empty-state-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .empty-state-desc {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .empty-state-btn {
+      background: var(--gradient-accent);
+      color: white;
+      border: none;
+      outline: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      box-shadow: 0 4px 15px rgba(99, 102, 241, 0.2);
+    }
+
+    .empty-state-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
+    }
+
+    /* RIGHT PANEL: CHAT WINDOW */
+    .chat-header-details {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .chat-header-title-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .chat-scope-selector {
+      display: flex;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 2px;
+      width: 100%;
+    }
+
+    .scope-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      padding: 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      text-align: center;
+    }
+
+    .scope-btn.active {
+      background-color: var(--bg-panel-hover);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .chat-history {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* MESSAGE BUBBLES */
+    .message {
+      display: flex;
+      gap: 12px;
+      max-width: 85%;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .message.ai {
+      align-self: flex-start;
+    }
+
+    .msg-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-weight: 600;
+      font-size: 0.75rem;
+    }
+
+    .message.user .msg-avatar {
+      background-color: var(--accent-indigo);
+      color: white;
+    }
+
+    .message.ai .msg-avatar {
+      background: var(--gradient-accent);
+      color: white;
+      box-shadow: 0 0 8px rgba(99, 102, 241, 0.3);
+    }
+
+    .msg-body {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .msg-content {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .message.user .msg-content {
+      background-color: rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      color: var(--text-primary);
+      border-top-right-radius: 2px;
+    }
+
+    .message.ai .msg-content {
+      background-color: var(--bg-panel-hover);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-top-left-radius: 2px;
+    }
+
+    /* MARKDOWN RENDERING IN AI RESPONSES */
+    .msg-content p {
+      margin-bottom: 8px;
+    }
+    .msg-content p:last-child {
+      margin-bottom: 0;
+    }
+    .msg-content ul, .msg-content ol {
+      margin-bottom: 8px;
+      padding-left: 20px;
+    }
+    .msg-content li {
+      margin-bottom: 4px;
+    }
+    .msg-content code {
+      font-family: 'JetBrains Mono', monospace;
+      background-color: rgba(255, 255, 255, 0.08);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.85em;
+      color: var(--accent-cyan);
+    }
+    .msg-content pre {
+      background-color: #0b0f19;
+      padding: 10px 14px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 10px 0;
+      border: 1px solid var(--border-color);
+    }
+    .msg-content pre code {
+      background-color: transparent;
+      padding: 0;
+      color: var(--text-primary);
+    }
+    .msg-content strong {
+      font-weight: 600;
+      color: white;
+    }
+    .msg-content blockquote {
+      border-left: 3px solid var(--accent-indigo);
+      padding-left: 10px;
+      margin: 8px 0;
+      color: var(--text-secondary);
+    }
+    .msg-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 0.8rem;
+    }
+    .msg-content th, .msg-content td {
+      border: 1px solid var(--border-color);
+      padding: 6px 10px;
+      text-align: left;
+    }
+    .msg-content th {
+      background-color: rgba(255,255,255,0.03);
+      font-weight: 600;
+    }
+
+    .msg-time {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+      align-self: flex-start;
+    }
+
+    .message.user .msg-time {
+      align-self: flex-end;
+    }
+
+    /* SKELETON / LOADING MESSAGE */
+    .skeleton-line {
+      height: 10px;
+      background: linear-gradient(90deg, var(--bg-panel) 25%, var(--bg-input) 50%, var(--bg-panel) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite linear;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    .skeleton-line:last-child {
+      margin-bottom: 0;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    /* SUGGESTED QUERIES (WELCOME VIEW) */
+    .suggested-queries-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      margin: auto 0;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .suggested-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+    }
+
+    .suggested-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      width: 100%;
+      max-width: 320px;
+    }
+
+    .suggested-item {
+      background-color: var(--bg-panel-hover);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.8125rem;
+      color: var(--text-primary);
+      cursor: pointer;
+      text-align: left;
+      transition: var(--transition-fast);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .suggested-item:hover {
+      border-color: var(--accent-indigo);
+      background-color: rgba(99, 102, 241, 0.05);
+      transform: translateY(-1px);
+    }
+
+    .suggested-item svg {
+      width: 12px;
+      height: 12px;
+      color: var(--text-muted);
+      transition: var(--transition-fast);
+    }
+
+    .suggested-item:hover svg {
+      color: var(--accent-indigo);
+      transform: translateX(2px);
+    }
+
+    /* CHAT INPUT AREA */
+    .chat-input-container {
+      padding: 16px 20px;
+      background-color: var(--bg-panel);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .chat-box {
+      display: flex;
+      align-items: flex-end;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 8px 12px;
+      gap: 10px;
+      transition: var(--transition-fast);
+    }
+
+    .chat-box:focus-within {
+      border-color: var(--border-color-active);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+    }
+
+    .chat-textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.875rem;
+      resize: none;
+      min-height: 20px;
+      max-height: 120px;
+      line-height: 1.4;
+      padding: 2px 0;
+    }
+
+    .chat-textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn-send {
+      background: var(--gradient-accent);
+      color: white;
+      border: none;
+      outline: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      flex-shrink: 0;
+    }
+
+    .btn-send:hover {
+      box-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
+      transform: translateY(-1px);
+    }
+
+    .btn-send:disabled {
+      background: rgba(255,255,255,0.03);
+      color: var(--text-muted);
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .btn-send svg {
+      width: 14px;
+      height: 14px;
+      transform: translateX(1px);
+    }
+
+    .chat-warning {
+      font-size: 0.75rem;
+      color: var(--status-warning);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chat-warning svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    /* TOAST SYSTEM */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 1000;
+    }
+
+    .toast {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      padding: 12px 18px;
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 0.8125rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      animation: slide-in 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      max-width: 320px;
+    }
+
+    .toast.success {
+      border-left: 3px solid var(--status-connected);
+    }
+
+    .toast.error {
+      border-left: 3px solid var(--status-disconnected);
+    }
+
+    .toast.info {
+      border-left: 3px solid var(--accent-indigo);
+    }
+
+    .toast svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    @keyframes slide-in {
+      from {
+        transform: translateY(20px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .toast.fade-out {
+      animation: fade-out 0.3s ease forwards;
+    }
+
+    @keyframes fade-out {
+      to {
+        transform: translateY(10px);
+        opacity: 0;
+      }
+    }
+
+    /* VIEWER WRAPS & MODE SWAP SYSTEM */
+    .viewer-wrap {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #pdf-viewer-wrap {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Segment Mode Toggle Styles */
+    .mode-toggle-group {
+      display: flex;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .mode-toggle-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: var(--transition-fast);
+    }
+
+    .mode-toggle-btn.active {
+      background-color: var(--bg-panel-hover);
+      color: var(--accent-cyan);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .mode-toggle-btn:hover:not(.active) {
+      color: var(--text-primary);
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    /* MIND MAP PANELS & CONTROLS */
+    #mindmap-viewer-wrap {
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      background-color: #0b0f19;
+      position: relative;
+    }
+
+    #mindmap-canvas-container {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #mindmap-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* SVG Node Styling */
+    .node rect {
+      cursor: pointer;
+      transition: filter 0.2s, stroke-width 0.2s, opacity 0.25s;
+    }
+
+    .node:hover rect {
+      filter: drop-shadow(0 0 8px rgba(99, 102, 241, 0.6)) !important;
+    }
+
+    .link {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.08);
+      stroke-width: 1.5px;
+      transition: stroke 0.25s, stroke-width 0.25s;
+    }
+
+    .node-toggle-indicator {
+      cursor: pointer;
+      transition: fill 0.2s, stroke 0.2s;
+    }
+
+    /* Floating Toolbar Controls */
+    .floating-controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: rgba(15, 22, 38, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-color);
+      padding: 6px 10px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 80;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .control-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition-fast);
+    }
+
+    .control-btn:hover {
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+    }
+
+    .control-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .control-divider {
+      width: 1px;
+      height: 18px;
+      background-color: var(--border-color);
+    }
+
+    /* Details sliding drawer */
+    #mindmap-details-drawer {
+      position: absolute;
+      right: -320px;
+      top: 0;
+      width: 300px;
+      height: 100%;
+      background-color: rgba(15, 22, 38, 0.92);
+      backdrop-filter: blur(12px);
+      border-left: 1px solid var(--border-color);
+      box-shadow: -8px 0 25px rgba(0, 0, 0, 0.4);
+      z-index: 85;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: right 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    #mindmap-details-drawer.open {
+      right: 0;
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 12px;
+    }
+
+    .drawer-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .drawer-type {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      color: var(--accent-cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 4px;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 0.8125rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    /* PRESENTATION SLIDES VIEW */
+    #presentation-viewer-wrap {
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      background-color: #0b0f19;
+      padding: 24px;
+      align-items: center;
+      justify-content: space-between;
+      overflow-y: auto;
+    }
+
+    #slide-frame-container {
+      width: 100%;
+      max-width: 860px;
+      aspect-ratio: 16 / 9;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 44px 56px;
+      box-sizing: border-box;
+      transition: transform 0.2s;
+    }
+
+    #slide-frame-container:fullscreen {
+      max-width: none;
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      padding: 8% 10%;
+      background-color: #0f1626;
+      justify-content: space-between;
+    }
+
+    .slide-frame-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    /* Slide Content Layouts */
+    .slide-frame-body.title-layout {
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .slide-title-large {
+      font-size: 2.25rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+      background: var(--gradient-accent);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    :fullscreen .slide-title-large {
+      font-size: 3.75rem;
+    }
+
+    .slide-subtitle-large {
+      font-size: 1.125rem;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    :fullscreen .slide-subtitle-large {
+      font-size: 1.75rem;
+    }
+
+    .slide-frame-body.content-layout {
+      justify-content: flex-start;
+      gap: 20px;
+    }
+
+    .slide-title-standard {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      border-bottom: 2px solid var(--accent-cyan);
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+
+    :fullscreen .slide-title-standard {
+      font-size: 2.75rem;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+    }
+
+    .slide-bullets {
+      font-size: 1.05rem;
+      line-height: 1.7;
+      color: var(--text-secondary);
+    }
+
+    :fullscreen .slide-bullets {
+      font-size: 1.65rem;
+    }
+
+    .slide-bullets ul {
+      padding-left: 24px;
+    }
+
+    .slide-bullets li {
+      margin-bottom: 12px;
+      position: relative;
+    }
+
+    .slide-bullets li::marker {
+      color: var(--accent-indigo);
+    }
+
+    .slide-frame-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+      padding-top: 12px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    :fullscreen .slide-frame-footer {
+      font-size: 1rem;
+      padding-top: 24px;
+    }
+
+    /* Thumbnail Strip filmstrip */
+    #slide-thumbnail-strip {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      gap: 12px;
+      padding: 10px 4px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      margin-top: 20px;
+      flex-shrink: 0;
+    }
+
+    .slide-thumbnail {
+      width: 120px;
+      aspect-ratio: 16 / 9;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      cursor: pointer;
+      opacity: 0.5;
+      transition: var(--transition-fast);
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    .slide-thumbnail:hover {
+      opacity: 0.8;
+      transform: translateY(-2px);
+    }
+
+    .slide-thumbnail.active {
+      opacity: 1;
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.3);
+    }
+
+    /* PRINT LAYOUT & PDF GENERATION */
+    #print-slides-container {
+      display: none;
+    }
+
+    @media print {
+      body * {
+        display: none !important;
+      }
+      #print-slides-container, #print-slides-container * {
+        display: block !important;
+      }
+      #print-slides-container {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background-color: white !important;
+        color: black !important;
+      }
+      .print-slide {
+        width: 100%;
+        height: 100vh;
+        page-break-after: always;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 60px 80px;
+        box-sizing: border-box;
+        background-color: white !important;
+        color: black !important;
+        border: none !important;
+      }
+      .print-slide-title-large {
+        font-size: 32pt;
+        font-weight: 700;
+        text-align: center;
+        margin-bottom: 24pt;
+        color: #1e293b !important;
+      }
+      .print-slide-subtitle-large {
+        font-size: 18pt;
+        text-align: center;
+        color: #64748b !important;
+      }
+      .print-slide-title-standard {
+        font-size: 26pt;
+        font-weight: 700;
+        margin-bottom: 24pt;
+        border-bottom: 3pt solid #06b6d4;
+        padding-bottom: 8pt;
+        color: #0f172a !important;
+      }
+      .print-slide-bullets {
+        font-size: 16pt;
+        line-height: 1.6;
+        color: #334155 !important;
+      }
+      .print-slide-bullets ul {
+        padding-left: 24pt;
+      }
+      .print-slide-bullets li {
+        margin-bottom: 12pt;
+      }
+    }
+
+    /* LOADING OVERLAYS */
+    .loading-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(8, 12, 20, 0.9);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 95;
+      gap: 16px;
+    }
+
+    .loading-spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--border-color);
+      border-top: 4px solid var(--accent-cyan);
+      border-radius: 50%;
+      animation: spin 1s infinite linear;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      animation: pulse 1.5s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-logo-container">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 3v18M3 12h18M12 3l9 9-9 9-9-9 9-9z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <span class="logo-text">ScholarNote</span>
+    </div>
+
+    <div class="header-controls">
+      <!-- Toggle Library Btn -->
+      <button class="panel-action-btn" id="btn-toggle-library-head" title="Toggle Library">
+        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+      </button>
+
+      <!-- Gemini API Key Connect -->
+      <div class="api-key-container">
+        <input type="password" class="api-key-input" id="api-key-input" placeholder="Enter Gemini API Key..." autocomplete="off">
+        <button class="btn-connect" id="btn-connect">Connect</button>
+      </div>
+
+      <!-- Connection Status Badge -->
+      <div class="status-badge" id="status-badge">
+        <div class="status-dot"></div>
+        <span id="status-text">Disconnected</span>
+      </div>
+
+      <div class="model-selector-container">
+        <select class="model-select" id="model-select">
+          <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash</option>
+          <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+          <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (Reasoning)</option>
+          <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+          <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
+        </select>
+      </div>
+
+      <!-- Toggle Chat Btn -->
+      <button class="panel-action-btn" id="btn-toggle-chat-head" title="Toggle Chat">
+        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- COLLAPSED SIDEBAR HANDLE OVERLAYS -->
+  <div class="collapsed-tab" id="left-collapsed-tab" title="Expand Library">
+    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </div>
+  <div class="collapsed-tab" id="right-collapsed-tab" title="Expand Chat">
+    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none">
+      <polyline points="15 18 9 12 15 6"></polyline>
+    </svg>
+  </div>
+
+  <!-- WORKSPACE -->
+  <div class="workspace">
+    
+    <!-- LEFT SIDEBAR: RESEARCH LIBRARY -->
+    <aside class="sidebar" id="left-sidebar">
+      <div class="panel-header">
+        <div class="panel-title">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          Research Library
+        </div>
+        <button class="panel-action-btn" id="btn-collapse-library" title="Collapse Panel">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Upload Zone -->
+      <div class="upload-section">
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-icon">
+            <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <div class="dropzone-text">
+            <span>Click to upload</span> or drag PDFs here
+            <br>
+            <span style="font-size: 0.6875rem; color: var(--text-muted);">Supports multiple PDFs</span>
+          </div>
+          <input type="file" class="file-input" id="file-input" accept="application/pdf" multiple>
+        </div>
+      </div>
+
+      <!-- Scrollable File List -->
+      <div class="document-list" id="document-list">
+        <!-- Document items injected by JS -->
+      </div>
+    </aside>
+
+    <!-- LEFT SPLITTER -->
+    <div class="resizer" id="left-resizer"></div>
+
+    <!-- CENTER PANEL: DOCUMENT VIEWER -->
+    <main id="center-viewer">
+      <div class="viewer-header">
+        <div class="viewer-title" id="viewer-title">
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
+          No document selected
+        </div>
+        <div class="viewer-actions" id="viewer-actions" style="display: none;">
+          <div class="mode-toggle-group">
+            <button class="mode-toggle-btn active" id="btn-mode-pdf" onclick="switchViewerMode('pdf')" title="PDF Viewer">
+              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+              Paper
+            </button>
+            <button class="mode-toggle-btn" id="btn-mode-mindmap" onclick="switchViewerMode('mindmap')" title="Interactive Mind Map">
+              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+              Mind Map
+            </button>
+            <button class="mode-toggle-btn" id="btn-mode-presentation" onclick="switchViewerMode('presentation')" title="Generate & View Slides">
+              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line><path d="M12 17v4M8 21h8"></path></svg>
+              Slides
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="viewer-container" id="viewer-container">
+        <!-- Default Empty State -->
+        <div class="empty-state" id="viewer-empty-state">
+          <div class="empty-state-icon">
+            <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" fill="none">
+              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+          </div>
+          <h2 class="empty-state-title">No Research Paper Selected</h2>
+          <p class="empty-state-desc">Upload research papers (PDF) in the library panel, then select one to read it here and start analyzing with AI.</p>
+          <button class="empty-state-btn" onclick="document.getElementById('file-input').click()">Upload PDF</button>
+        </div>
+        
+        <!-- PDF Viewer Container -->
+        <div id="pdf-viewer-wrap" class="viewer-wrap" style="display: none;">
+          <!-- iframe injected dynamically -->
+        </div>
+
+        <!-- Mind Map Viewer Container -->
+        <div id="mindmap-viewer-wrap" class="viewer-wrap">
+          <!-- Loading Overlay -->
+          <div class="loading-overlay" id="mindmap-loading-overlay">
+            <div class="loading-spinner"></div>
+            <div class="loading-text" id="mindmap-loading-text">Analyzing Paper & Building Mind Map...</div>
+          </div>
+          <!-- Canvas Panel -->
+          <div id="mindmap-canvas-container" style="flex:1; width:100%; height:100%;">
+            <!-- SVG rendered dynamically -->
+          </div>
+          <!-- Floating Controls -->
+          <div class="floating-controls">
+            <button class="control-btn" onclick="state.d3Svg.transition().duration(300).call(state.d3Zoom.scaleBy, 1.2);" title="Zoom In">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>
+            <button class="control-btn" onclick="state.d3Svg.transition().duration(300).call(state.d3Zoom.scaleBy, 0.8);" title="Zoom Out">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>
+            <button class="control-btn" onclick="recenterMindMap();" title="Recenter">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+            <div class="control-divider"></div>
+            <button class="control-btn" onclick="toggleFullscreenMindmap();" title="Full Screen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+            </button>
+            <button class="control-btn" onclick="regenerateMindMap();" title="Regenerate Mind Map">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
+            </button>
+          </div>
+          <!-- Node Details sliding drawer -->
+          <div id="mindmap-details-drawer">
+            <div class="drawer-header">
+              <div class="drawer-title" id="node-details-title">Node Title</div>
+              <button class="panel-action-btn" id="btn-close-details-drawer" title="Close Details">
+                <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </div>
+            <div class="drawer-type" id="node-details-type">Category</div>
+            <div class="drawer-body" id="node-details-desc">
+              Select or hover a node in the mind map to view details and summaries.
+            </div>
+          </div>
+        </div>
+
+        <!-- Presentation Viewer Container -->
+        <div id="presentation-viewer-wrap" class="viewer-wrap">
+          <!-- Loading Overlay -->
+          <div class="loading-overlay" id="presentation-loading-overlay">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Synthesizing Presentation Slides...</div>
+          </div>
+          
+          <!-- Slide Frame (16:9) -->
+          <div id="slide-frame-container">
+            <div id="slide-frame-content" class="slide-frame-body">
+              <!-- Rendered dynamically -->
+            </div>
+            <div class="slide-frame-footer">
+              <span id="slide-counter">Slide 1 of 12</span>
+              <span>ScholarNote Slides</span>
+            </div>
+          </div>
+
+          <!-- Slide Controls Bar -->
+          <div class="floating-controls" style="position: relative; bottom: 0; margin-top: 15px; transform: none; left: 0;">
+            <button class="control-btn" id="btn-prev-slide" onclick="renderSlide(state.activeSlideIndex - 1)" title="Previous Slide">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button class="control-btn" id="btn-next-slide" onclick="renderSlide(state.activeSlideIndex + 1)" title="Next Slide">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+            <div class="control-divider"></div>
+            <button class="control-btn" onclick="toggleFullscreenSlides();" title="Full Screen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+            </button>
+            <button class="control-btn" onclick="downloadPresentationPptx();" title="Download PowerPoint (.pptx)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path></svg>
+            </button>
+            <button class="control-btn" onclick="printPresentation();" title="Print / Export PDF">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+            </button>
+            <button class="control-btn" onclick="regeneratePresentation();" title="Regenerate Slides">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
+            </button>
+          </div>
+
+          <!-- Thumbnail filmstrip -->
+          <div id="slide-thumbnail-strip">
+            <!-- Thumbnails injected dynamically -->
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- RIGHT SPLITTER -->
+    <div class="resizer" id="right-resizer"></div>
+
+    <!-- RIGHT SIDEBAR: AI CHAT -->
+    <aside class="sidebar" id="right-chat">
+      <div class="panel-header">
+        <button class="panel-action-btn" id="btn-collapse-chat" title="Collapse Panel">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+        
+        <div class="chat-header-details">
+          <div class="chat-header-title-bar">
+            <div class="panel-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              AI Assistant
+            </div>
+            
+            <button class="panel-action-btn" id="btn-clear-chat" title="Clear Conversation">
+              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Chat Scope Selector -->
+          <div class="chat-scope-selector">
+            <button class="scope-btn active" id="scope-current-btn" data-scope="current">Selected Paper</button>
+            <button class="scope-btn" id="scope-all-btn" data-scope="all">All Library</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat History -->
+      <div class="chat-history" id="chat-history">
+        <!-- Dynamic chatbot dialog -->
+      </div>
+
+      <!-- Input Area -->
+      <div class="chat-input-container">
+        <!-- Warnings if key is missing -->
+        <div class="chat-warning" id="chat-warning" style="display: flex;">
+          <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          <span id="chat-warning-text">Enter and connect a Gemini API Key to chat.</span>
+        </div>
+
+        <div class="chat-box">
+          <textarea class="chat-textarea" id="chat-textarea" placeholder="Ask a question about the papers..." rows="1" disabled></textarea>
+          <button class="btn-send" id="btn-send" disabled>
+            <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // -------------------------------------------------------------
+    // 1. STATE MANAGEMENT
+    // -------------------------------------------------------------
+    const state = {
+      apiKey: '',
+      connected: false,
+      selectedModel: 'gemini-2.5-flash',
+      chatScope: 'current', // 'current' or 'all'
+      documents: [],        // Array of: { id, name, size, file, blobUrl, extractedText, status, mindMap, presentation }
+      selectedDocId: null,  // ID of active document in viewer
+      chatHistory: [],      // Array of: { sender: 'user'|'ai', text: string, timestamp: Date }
+      viewerMode: 'pdf',     // 'pdf' | 'mindmap' | 'presentation'
+      activeSlidesData: null,
+      activeSlideIndex: 0,
+      d3Svg: null,
+      d3Zoom: null,
+      d3G: null,
+      d3Root: null
+    };
+
+    // Initialize PDF.js fake worker fallback support
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // -------------------------------------------------------------
+    // 2. INITIALIZATION & RECOVERY
+    // -------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', async () => {
+      initLayoutResizers();
+      initUIEventListeners();
+      
+      // Auto-load saved API key
+      let savedKey = localStorage.getItem('scholar_note_api_key');
+      const fallbackVal = document.getElementById('api-key-input').value.trim();
+      if (!savedKey && fallbackVal) {
+        savedKey = fallbackVal;
+      }
+      if (savedKey) {
+        document.getElementById('api-key-input').value = savedKey;
+        state.apiKey = savedKey;
+        await testAndSetApiKey(savedKey, true); // silent connection check on load
+      } else {
+        updateChatDisabledState();
+      }
+      
+      renderDocumentList();
+      renderDocumentViewer();
+      renderChat();
+    });
+
+    // -------------------------------------------------------------
+    // 3. LAYOUT RESIZERS & COLLAPSE HANDLERS
+    // -------------------------------------------------------------
+    function initLayoutResizers() {
+      const leftSidebar = document.getElementById('left-sidebar');
+      const rightChat = document.getElementById('right-chat');
+      const leftResizer = document.getElementById('left-resizer');
+      const rightResizer = document.getElementById('right-resizer');
+      
+      let isDraggingLeft = false;
+      let isDraggingRight = false;
+
+      // Mouse drag down
+      leftResizer.addEventListener('mousedown', (e) => {
+        isDraggingLeft = true;
+        document.body.classList.add('resizing');
+        leftResizer.classList.add('dragging');
+        e.preventDefault();
+      });
+
+      rightResizer.addEventListener('mousedown', (e) => {
+        isDraggingRight = true;
+        document.body.classList.add('resizing');
+        rightResizer.classList.add('dragging');
+        e.preventDefault();
+      });
+
+      // Mouse dragging
+      document.addEventListener('mousemove', (e) => {
+        if (isDraggingLeft) {
+          const newWidth = e.clientX;
+          const minW = parseInt(window.getComputedStyle(leftSidebar).minWidth);
+          const maxW = parseInt(window.getComputedStyle(leftSidebar).maxWidth);
+          if (newWidth >= minW && newWidth <= maxW) {
+            leftSidebar.style.width = `${newWidth}px`;
+          }
+        } else if (isDraggingRight) {
+          const newWidth = window.innerWidth - e.clientX;
+          const minW = parseInt(window.getComputedStyle(rightChat).minWidth);
+          const maxW = parseInt(window.getComputedStyle(rightChat).maxWidth);
+          if (newWidth >= minW && newWidth <= maxW) {
+            rightChat.style.width = `${newWidth}px`;
+          }
+        }
+      });
+
+      // Mouse release
+      document.addEventListener('mouseup', () => {
+        if (isDraggingLeft || isDraggingRight) {
+          isDraggingLeft = false;
+          isDraggingRight = false;
+          document.body.classList.remove('resizing');
+          leftResizer.classList.remove('dragging');
+          rightResizer.classList.remove('dragging');
+        }
+      });
+
+      // Sidebar Panel Toggles (Collapse/Expand)
+      const btnCollapseLibrary = document.getElementById('btn-collapse-library');
+      const btnCollapseChat = document.getElementById('btn-collapse-chat');
+      const btnToggleLibraryHead = document.getElementById('btn-toggle-library-head');
+      const btnToggleChatHead = document.getElementById('btn-toggle-chat-head');
+      const leftCollapsedTab = document.getElementById('left-collapsed-tab');
+      const rightCollapsedTab = document.getElementById('right-collapsed-tab');
+
+      // Helper to close left
+      const collapseLeft = () => {
+        leftSidebar.classList.add('collapsed');
+        leftResizer.style.display = 'none';
+        leftCollapsedTab.style.display = 'flex';
+      };
+      // Helper to open left
+      const expandLeft = () => {
+        leftSidebar.classList.remove('collapsed');
+        leftResizer.style.display = 'block';
+        leftCollapsedTab.style.display = 'none';
+      };
+      // Helper to close right
+      const collapseRight = () => {
+        rightChat.classList.add('collapsed');
+        rightResizer.style.display = 'none';
+        rightCollapsedTab.style.display = 'flex';
+      };
+      // Helper to open right
+      const expandRight = () => {
+        rightChat.classList.remove('collapsed');
+        rightResizer.style.display = 'block';
+        rightCollapsedTab.style.display = 'none';
+      };
+
+      btnCollapseLibrary.addEventListener('click', collapseLeft);
+      leftCollapsedTab.addEventListener('click', expandLeft);
+      btnToggleLibraryHead.addEventListener('click', () => {
+        if (leftSidebar.classList.contains('collapsed')) {
+          expandLeft();
+        } else {
+          collapseLeft();
+        }
+      });
+
+      btnCollapseChat.addEventListener('click', collapseRight);
+      rightCollapsedTab.addEventListener('click', expandRight);
+      btnToggleChatHead.addEventListener('click', () => {
+        if (rightChat.classList.contains('collapsed')) {
+          expandRight();
+        } else {
+          collapseRight();
+        }
+      });
+    }
+
+    // -------------------------------------------------------------
+    // 4. GENERAL UI EVENTS
+    // -------------------------------------------------------------
+    function initUIEventListeners() {
+      // Connect API Key Button
+      document.getElementById('btn-connect').addEventListener('click', async () => {
+        const key = document.getElementById('api-key-input').value.trim();
+        if (!key) {
+          showToast('API Key cannot be empty.', 'error');
+          return;
+        }
+        await testAndSetApiKey(key);
+      });
+
+      // Input field Enter event to connect
+      document.getElementById('api-key-input').addEventListener('keydown', async (e) => {
+        if (e.key === 'Enter') {
+          const key = e.target.value.trim();
+          if (key) await testAndSetApiKey(key);
+        }
+      });
+
+      // Model selector dropdown change
+      document.getElementById('model-select').addEventListener('change', (e) => {
+        state.selectedModel = e.target.value;
+        showToast(`Switched active AI model to: ${e.target.value}`, 'info');
+      });
+
+      // File upload dropzone events
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('file-input');
+
+      dropzone.addEventListener('click', () => fileInput.click());
+
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+
+      dropzone.addEventListener('dragleave', () => {
+        dropzone.classList.remove('dragover');
+      });
+
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files.length > 0) {
+          handleUploadedFiles(e.dataTransfer.files);
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+          handleUploadedFiles(e.target.files);
+        }
+      });
+
+      // Chat Scope toggles
+      document.getElementById('scope-current-btn').addEventListener('click', () => {
+        setChatScope('current');
+      });
+      document.getElementById('scope-all-btn').addEventListener('click', () => {
+        setChatScope('all');
+      });
+
+      // Chat text area auto-resizing
+      const textarea = document.getElementById('chat-textarea');
+      textarea.addEventListener('input', () => {
+        textarea.style.height = 'auto';
+        textarea.style.height = `${Math.min(textarea.scrollHeight - 12, 120)}px`;
+      });
+
+      // Send Message Button
+      document.getElementById('btn-send').addEventListener('click', submitChatMessage);
+
+      textarea.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          submitChatMessage();
+        }
+      });
+
+      // Clear conversation button
+      document.getElementById('btn-clear-chat').addEventListener('click', () => {
+        if (state.chatHistory.length === 0) return;
+        state.chatHistory = [];
+        renderChat();
+        showToast('Chat history cleared.', 'info');
+      });
+    }
+
+    // -------------------------------------------------------------
+    // 5. TOAST & NOTIFICATION SYSTEM
+    // -------------------------------------------------------------
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      
+      let icon = '';
+      if (type === 'success') {
+        icon = `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+      } else if (type === 'error') {
+        icon = `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+      } else {
+        icon = `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
+      }
+
+      toast.innerHTML = `${icon}<span>${message}</span>`;
+      container.appendChild(toast);
+
+      // Trigger animation
+      setTimeout(() => {
+        toast.classList.add('fade-out');
+        toast.addEventListener('animationend', () => {
+          toast.remove();
+        });
+      }, 3500);
+    }
+
+    // -------------------------------------------------------------
+    // 6. GEMINI API CONNECTION & VALIDATION
+    // -------------------------------------------------------------
+    async function testAndSetApiKey(key, isSilent = false) {
+      const btn = document.getElementById('btn-connect');
+      const statusBadge = document.getElementById('status-badge');
+      const statusText = document.getElementById('status-text');
+
+      if (!isSilent) {
+        btn.disabled = true;
+        btn.textContent = 'Connecting...';
+      }
+
+      try {
+        // Validate API Key using models endpoint
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
+        
+        if (response.ok) {
+          // Success
+          state.apiKey = key;
+          state.connected = true;
+          localStorage.setItem('scholar_note_api_key', key);
+
+          statusBadge.className = 'status-badge connected';
+          statusText.textContent = 'Connected';
+          
+          if (!isSilent) {
+            showToast('Gemini API key connected successfully!', 'success');
+          }
+        } else {
+          // Invalid API Key
+          throw new Error('Key validation failed');
+        }
+      } catch (err) {
+        state.connected = false;
+        statusBadge.className = 'status-badge';
+        statusText.textContent = 'Disconnected';
+        
+        if (!isSilent) {
+          showToast('Invalid API Key. Please verify and try again.', 'error');
+        } else {
+          showToast('Saved API Key validation failed. Please check connection.', 'error');
+        }
+      } finally {
+        if (!isSilent) {
+          btn.disabled = false;
+          btn.textContent = 'Connect';
+        }
+        updateChatDisabledState();
+      }
+    }
+
+    function updateChatDisabledState() {
+      const textarea = document.getElementById('chat-textarea');
+      const btnSend = document.getElementById('btn-send');
+      const warning = document.getElementById('chat-warning');
+      const warningText = document.getElementById('chat-warning-text');
+
+      const isLibraryEmpty = state.documents.length === 0;
+
+      if (!state.connected) {
+        textarea.disabled = true;
+        btnSend.disabled = true;
+        warning.style.display = 'flex';
+        warningText.textContent = 'Enter and connect a Gemini API Key to chat.';
+      } else if (isLibraryEmpty) {
+        textarea.disabled = true;
+        btnSend.disabled = true;
+        warning.style.display = 'flex';
+        warningText.textContent = 'Upload papers to start interacting.';
+      } else {
+        textarea.disabled = false;
+        btnSend.disabled = false;
+        warning.style.display = 'none';
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 7. FILE PROCESSING & TEXT EXTRACTION
+    // -------------------------------------------------------------
+    function formatBytes(bytes, decimals = 2) {
+      if (bytes === 0) return '0 Bytes';
+      const k = 1024;
+      const dm = decimals < 0 ? 0 : decimals;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+
+    function handleUploadedFiles(files) {
+      const pdfFiles = Array.from(files).filter(f => f.type === 'application/pdf');
+      
+      if (pdfFiles.length === 0) {
+        showToast('Please select valid PDF research papers.', 'error');
+        return;
+      }
+
+      pdfFiles.forEach(file => {
+        // Prevent duplicate loads
+        if (state.documents.some(doc => doc.name === file.name && doc.size === formatBytes(file.size))) {
+          showToast(`"${file.name}" is already in your library.`, 'info');
+          return;
+        }
+
+        const docRecord = {
+          id: Math.random().toString(36).substring(2, 9),
+          name: file.name,
+          size: formatBytes(file.size),
+          file: file,
+          blobUrl: URL.createObjectURL(file),
+          extractedText: '',
+          status: 'processing'
+        };
+
+        state.documents.push(docRecord);
+        extractPDFText(docRecord);
+      });
+
+      // Automatically focus on the first uploaded doc if nothing is selected
+      if (!state.selectedDocId && state.documents.length > 0) {
+        state.selectedDocId = state.documents[0].id;
+      }
+
+      renderDocumentList();
+      renderDocumentViewer();
+      updateChatDisabledState();
+      renderChat(); // Updates suggest items or welcome details
+    }
+
+    async function extractPDFText(docRecord) {
+      try {
+        const arrayBuffer = await docRecord.file.arrayBuffer();
+        
+        // CORS/sandbox bypass: PDF.js will load documents locally on standard main-thread fake worker
+        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+        const pdf = await loadingTask.promise;
+        let compiledText = '';
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          const page = await pdf.getPage(pageNum);
+          const content = await page.getTextContent();
+          const pageText = content.items.map(item => item.str).join(' ');
+          compiledText += `--- Page ${pageNum} ---\n${pageText}\n\n`;
+        }
+
+        docRecord.extractedText = compiledText;
+        docRecord.status = 'success';
+        showToast(`Parsed: ${docRecord.name}`, 'success');
+      } catch (err) {
+        console.error('PDF Text Extraction Error:', err);
+        docRecord.status = 'error';
+        showToast(`Parsing failure: ${docRecord.name}. Standard PDF features retained.`, 'error');
+      } finally {
+        renderDocumentList();
+        updateChatDisabledState();
+      }
+    }
+
+    function removeDocument(id, event) {
+      if (event) event.stopPropagation(); // prevent select trigger
+
+      const index = state.documents.findIndex(d => d.id === id);
+      if (index === -1) return;
+
+      const doc = state.documents[index];
+      URL.revokeObjectURL(doc.blobUrl); // Revoke memory
+      state.documents.splice(index, 1);
+
+      // Adjust selections
+      if (state.selectedDocId === id) {
+        if (state.documents.length > 0) {
+          state.selectedDocId = state.documents[0].id;
+        } else {
+          state.selectedDocId = null;
+        }
+      }
+
+      showToast(`Removed "${doc.name}" from library.`, 'info');
+      renderDocumentList();
+      renderDocumentViewer();
+      updateChatDisabledState();
+      renderChat();
+    }
+
+    function selectDocument(id) {
+      state.selectedDocId = id;
+      renderDocumentList();
+      renderDocumentViewer();
+      
+      // Update Chat context header implicitly
+      if (state.chatScope === 'current') {
+        renderChat();
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 8. RENDERERS
+    // -------------------------------------------------------------
+
+    // Document List Renderer
+    function renderDocumentList() {
+      const container = document.getElementById('document-list');
+      container.innerHTML = '';
+
+      if (state.documents.length === 0) {
+        container.innerHTML = `
+          <div style="text-align: center; color: var(--text-muted); font-size: 0.8125rem; padding: 40px 10px; line-height: 1.5;">
+            No papers in library.<br>Upload papers above.
+          </div>
+        `;
+        return;
+      }
+
+      state.documents.forEach(doc => {
+        const item = document.createElement('div');
+        item.className = `document-item ${state.selectedDocId === doc.id ? 'active' : ''}`;
+        item.onclick = () => selectDocument(doc.id);
+
+        let statusClass = 'processing';
+        if (doc.status === 'success') statusClass = 'success';
+        if (doc.status === 'error') statusClass = 'error';
+
+        item.innerHTML = `
+          <div class="doc-icon-container">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+          </div>
+          <div class="doc-details">
+            <div class="doc-name" title="${doc.name}">${doc.name}</div>
+            <div class="doc-meta">
+              <span>${doc.size}</span>
+              <span class="doc-status-badge ${statusClass}">${doc.status}</span>
+            </div>
+          </div>
+          <button class="btn-delete-doc" onclick="removeDocument('${doc.id}', event)" title="Remove Document">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          </button>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    // Document Viewer Renderer
+    function renderDocumentViewer() {
+      const titleEl = document.getElementById('viewer-title');
+      const actionsEl = document.getElementById('viewer-actions');
+      const pdfWrap = document.getElementById('pdf-viewer-wrap');
+      
+      // Clean active viewer elements inside pdfWrap
+      pdfWrap.innerHTML = '';
+
+      if (!state.selectedDocId) {
+        titleEl.innerHTML = `
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none">
+            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+          </svg>
+          No document selected
+        `;
+        document.getElementById('viewer-empty-state').style.display = 'flex';
+        actionsEl.style.display = 'none';
+        
+        // Hide all wraps
+        pdfWrap.style.display = 'none';
+        document.getElementById('mindmap-viewer-wrap').style.display = 'none';
+        document.getElementById('presentation-viewer-wrap').style.display = 'none';
+        state.viewerMode = 'pdf'; // reset
+        return;
+      }
+
+      const activeDoc = state.documents.find(d => d.id === state.selectedDocId);
+      if (!activeDoc) return;
+
+      document.getElementById('viewer-empty-state').style.display = 'none';
+      actionsEl.style.display = 'block';
+      
+      updateViewerTitleText();
+
+      // Create new iframe for PDF viewing inside pdfWrap
+      const iframe = document.createElement('iframe');
+      iframe.className = 'viewer-iframe';
+      iframe.src = activeDoc.blobUrl;
+      iframe.title = activeDoc.name;
+      pdfWrap.appendChild(iframe);
+      
+      // Switch or maintain mode
+      switchViewerMode(state.viewerMode || 'pdf');
+    }
+
+    // Chat Panel Renderer
+    function renderChat() {
+      const container = document.getElementById('chat-history');
+      container.innerHTML = '';
+
+      if (state.chatHistory.length === 0) {
+        // Welcome View / Suggestion panel
+        const welcomeView = document.createElement('div');
+        welcomeView.className = 'suggested-queries-container';
+        
+        let targetPaperName = 'selected paper';
+        if (state.chatScope === 'current') {
+          const selectedDoc = state.documents.find(d => d.id === state.selectedDocId);
+          if (selectedDoc) targetPaperName = `"${selectedDoc.name}"`;
+        } else {
+          targetPaperName = 'all papers in library';
+        }
+
+        welcomeView.innerHTML = `
+          <div class="suggested-title">Quick Actions (${state.chatScope === 'current' ? 'Active' : 'All Library'})</div>
+          <p style="font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 15px; max-width: 280px; line-height: 1.4;">
+            Choose a common question to ask Gemini about ${targetPaperName}:
+          </p>
+          <div class="suggested-grid">
+            <div class="suggested-item" onclick="triggerQuickQuestion('Summarize this paper.')">
+              <span>Summarize Paper</span>
+              <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+            <div class="suggested-item" onclick="triggerQuickQuestion('What is the main contribution of this research?')">
+              <span>Key Contribution</span>
+              <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+            <div class="suggested-item" onclick="triggerQuickQuestion('Explain the methodology used in this work.')">
+              <span>Methodology & Datasets</span>
+              <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+            <div class="suggested-item" onclick="triggerQuickQuestion('Compare the findings, datasets, or performance (requires multiple papers uploaded).')">
+              <span>Compare Papers</span>
+              <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+          </div>
+        `;
+        container.appendChild(welcomeView);
+        return;
+      }
+
+      state.chatHistory.forEach(msg => {
+        const bubble = document.createElement('div');
+        bubble.className = `message ${msg.sender}`;
+
+        const initials = msg.sender === 'user' ? 'ME' : 'AI';
+        
+        let textContent = msg.text;
+        if (msg.sender === 'ai') {
+          // Render markdown safe layout
+          try {
+            textContent = marked.parse(msg.text);
+          } catch(e) {
+            console.error('Markdown rendering error, falling back to text:', e);
+          }
+        }
+
+        bubble.innerHTML = `
+          <div class="msg-avatar">${initials}</div>
+          <div class="msg-body">
+            <div class="msg-content">${textContent}</div>
+            <div class="msg-time">${formatTime(msg.timestamp)}</div>
+          </div>
+        `;
+        container.appendChild(bubble);
+      });
+
+      // Scroll to bottom
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function formatTime(date) {
+      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Switch Scope
+    function setChatScope(scope) {
+      state.chatScope = scope;
+      document.getElementById('scope-current-btn').classList.toggle('active', scope === 'current');
+      document.getElementById('scope-all-btn').classList.toggle('active', scope === 'all');
+      
+      // Update quick actions context
+      if (state.chatHistory.length === 0) {
+        renderChat();
+      }
+      showToast(`Context scope set to: ${scope === 'current' ? 'Selected Document' : 'All Documents'}`, 'info');
+    }
+
+    // Triggering Quick suggestions
+    function triggerQuickQuestion(questionText) {
+      if (!state.connected || state.documents.length === 0) return;
+      document.getElementById('chat-textarea').value = questionText;
+      submitChatMessage();
+    }
+
+    // -------------------------------------------------------------
+    // 9. CHAT SUBMISSION & CONTEXT BUILDING
+    // -------------------------------------------------------------
+    async function submitChatMessage() {
+      const textarea = document.getElementById('chat-textarea');
+      const text = textarea.value.trim();
+      
+      if (!text) return;
+      if (!state.connected) {
+        showToast('Please connect your Gemini API Key first.', 'error');
+        return;
+      }
+
+      // 1. Add User message to state
+      state.chatHistory.push({
+        sender: 'user',
+        text: text,
+        timestamp: new Date()
+      });
+
+      textarea.value = '';
+      textarea.style.height = 'auto'; // Reset textarea size
+      renderChat();
+
+      // 2. Add Skeleton Loader bubble for Assistant response
+      const container = document.getElementById('chat-history');
+      const loadingBubble = document.createElement('div');
+      loadingBubble.className = 'message ai';
+      loadingBubble.id = 'ai-loading-bubble';
+      loadingBubble.innerHTML = `
+        <div class="msg-avatar">AI</div>
+        <div class="msg-body" style="width: 100%;">
+          <div class="msg-content" style="width: 100%; min-width: 200px;">
+            <div class="skeleton-line" style="width: 80%"></div>
+            <div class="skeleton-line" style="width: 95%"></div>
+            <div class="skeleton-line" style="width: 60%"></div>
+          </div>
+        </div>
+      `;
+      container.appendChild(loadingBubble);
+      container.scrollTop = container.scrollHeight;
+
+      try {
+        // 3. Build Prompt Context and conversation Payload
+        const systemInstruction = buildPromptSystemInstruction();
+        const apiPayload = buildApiRequestPayload();
+
+        // 4. Send API Call
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.selectedModel}:generateContent?key=${state.apiKey}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            contents: apiPayload,
+            systemInstruction: {
+              parts: [{ text: systemInstruction }]
+            },
+            generationConfig: {
+              temperature: 0.3,
+              topP: 0.95,
+              maxOutputTokens: 8192
+            }
+          })
+        });
+
+        // 5. Parse Response
+        const data = await response.json();
+        
+        // Remove loading bubble
+        const bubble = document.getElementById('ai-loading-bubble');
+        if (bubble) bubble.remove();
+
+        if (!response.ok) {
+          throw new Error(data.error?.message || `HTTP error! Status: ${response.status}`);
+        }
+
+        const aiResponseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!aiResponseText) {
+          throw new Error('Empty response received from Gemini model.');
+        }
+
+        // Add AI message to state
+        state.chatHistory.push({
+          sender: 'ai',
+          text: aiResponseText,
+          timestamp: new Date()
+        });
+
+      } catch (err) {
+        console.error('Gemini Request Failure:', err);
+        const bubble = document.getElementById('ai-loading-bubble');
+        if (bubble) bubble.remove();
+
+        let errorText = `⚠️ **Request Failure**: ${err.message || 'Network error encountered.'} Please verify your API Key and internet connection.`;
+        if (err.message && (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('limit') || err.message.toLowerCase().includes('exhausted') || err.message.includes('429'))) {
+          errorText = `⚠️ **Quota Exceeded / Rate Limit**:\n\nYour API key has reached its request or token limits on the current model (**${state.selectedModel}**).\n\n**Solution**: Switch the active model in the top-right header dropdown to a Flash model (e.g. **Gemini 2.0 Flash** or **Gemini 1.5 Flash**), which have much higher free-tier quota limits.`;
+        }
+
+        state.chatHistory.push({
+          sender: 'ai',
+          text: errorText,
+          timestamp: new Date()
+        });
+        showToast('Gemini API call failed.', 'error');
+      } finally {
+        renderChat();
+      }
+    }
+
+    function buildPromptSystemInstruction() {
+      let baseInstructions = `You are ScholarNote, an advanced AI research paper assistant. 
+Your goal is to answer user queries with extreme accuracy, professionalism, and clarity, drawing directly from the text of the provided research papers. 
+
+Guidelines:
+1. Ground your answers: Rely strictly on the facts, methodology, findings, and arguments presented in the provided document context. If the information is not in the context, clearly state that it is not mentioned, rather than making up answers.
+2. Citations: When quoting or referencing findings, specify the document name and page number if available (e.g. "[Paper A, Page 4]").
+3. Tone: Maintain a objective, academic, yet accessible tone. Use clear headings, bullet points, and tables if it makes the explanation clearer.
+4. Comparative Queries: If multiple papers are provided, compare them on their methodologies, results, limitations, datasets, and contributions.
+5. Simple Explanations: If asked to explain something in simple language, break down complex concepts into analogies and simpler terms while maintaining scientific accuracy.`;
+
+      const activeDocs = getActiveDocumentsContext();
+      if (activeDocs.length === 0) {
+        return baseInstructions + "\n\nNote: No research papers have been uploaded or selected yet. Inform the user they can upload PDFs in the left sidebar to start analyzing.";
+      }
+
+      let docContext = "\n\nHere are the details and text content of the uploaded research paper(s):\n";
+      activeDocs.forEach((doc, idx) => {
+        docContext += `\n--- START OF DOCUMENT [${idx + 1}]: ${doc.name} (Size: ${doc.size}) ---\n`;
+        docContext += doc.extractedText || "[Text extraction empty or failed for this document]";
+        docContext += `\n--- END OF DOCUMENT [${idx + 1}]: ${doc.name} ---\n`;
+      });
+
+      return baseInstructions + docContext;
+    }
+
+    function getActiveDocumentsContext() {
+      if (state.chatScope === 'current') {
+        const activeDoc = state.documents.find(d => d.id === state.selectedDocId);
+        return activeDoc ? [activeDoc] : [];
+      } else {
+        // Return all successfully parsed papers
+        return state.documents.filter(d => d.status === 'success');
+      }
+    }
+
+    function buildApiRequestPayload() {
+      // Gemini API expectations: array of { role: 'user'|'model', parts: [{ text: string }] }
+      // We map our local chat history to this format
+      return state.chatHistory.map(msg => ({
+        role: msg.sender === 'user' ? 'user' : 'model',
+        parts: [{ text: msg.text }]
+      }));
+    }
+
+    // -------------------------------------------------------------
+    // 10. MULTI-MODE ROUTING & TOGGLES
+    // -------------------------------------------------------------
+    async function switchViewerMode(mode) {
+      if (!state.selectedDocId) {
+        showToast("Please select a document first.", "error");
+        return;
+      }
+
+      const activeDoc = state.documents.find(d => d.id === state.selectedDocId);
+      if (!activeDoc) return;
+
+      state.viewerMode = mode;
+
+      // Sync active button highlights in toolbar
+      document.getElementById('btn-mode-pdf').classList.toggle('active', mode === 'pdf');
+      document.getElementById('btn-mode-mindmap').classList.toggle('active', mode === 'mindmap');
+      document.getElementById('btn-mode-presentation').classList.toggle('active', mode === 'presentation');
+
+      // Hide all wraps
+      document.getElementById('pdf-viewer-wrap').style.display = 'none';
+      document.getElementById('mindmap-viewer-wrap').style.display = 'none';
+      document.getElementById('presentation-viewer-wrap').style.display = 'none';
+
+      // Show active panel
+      if (mode === 'pdf') {
+        document.getElementById('pdf-viewer-wrap').style.display = 'block';
+      } else if (mode === 'mindmap') {
+        document.getElementById('mindmap-viewer-wrap').style.display = 'flex';
+        if (!activeDoc.mindMap) {
+          await generateMindMapForDoc(activeDoc);
+        } else {
+          drawMindMap(activeDoc.mindMap);
+        }
+      } else if (mode === 'presentation') {
+        document.getElementById('presentation-viewer-wrap').style.display = 'flex';
+        if (!activeDoc.presentation) {
+          await generatePresentationForDoc(activeDoc);
+        } else {
+          state.activeSlidesData = activeDoc.presentation;
+          renderSlideThumbnails();
+          renderSlide(0);
+        }
+      }
+
+      updateViewerTitleText();
+    }
+
+    function updateViewerTitleText() {
+      const titleEl = document.getElementById('viewer-title');
+      if (!state.selectedDocId) return;
+      const activeDoc = state.documents.find(d => d.id === state.selectedDocId);
+      if (!activeDoc) return;
+
+      if (state.viewerMode === 'mindmap') {
+        titleEl.innerHTML = `
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+          Mind Map: ${activeDoc.name}
+        `;
+      } else if (state.viewerMode === 'presentation') {
+        titleEl.innerHTML = `
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line><path d="M12 17v4M8 21h8"></path></svg>
+          Slides: ${activeDoc.name}
+        `;
+      } else {
+        titleEl.innerHTML = `
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+          </svg>
+          ${activeDoc.name} (${activeDoc.size})
+        `;
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 11. GEMINI CONTENT GENERATION
+    // -------------------------------------------------------------
+    async function generateMindMapForDoc(activeDoc) {
+      if (!state.connected) {
+        showToast("Connect your Gemini API Key first.", "error");
+        switchViewerMode('pdf');
+        return;
+      }
+      if (activeDoc.status !== 'success') {
+        showToast("Please wait for PDF extraction to complete.", "warning");
+        switchViewerMode('pdf');
+        return;
+      }
+
+      const overlay = document.getElementById('mindmap-loading-overlay');
+      overlay.style.display = 'flex';
+
+      try {
+        const textSnippet = activeDoc.extractedText;
+        const prompt = `You are ScholarNote, an expert research assistant. Generate an interactive hierarchical mind map of the research paper provided below.
+
+The JSON schema must be exactly:
+{
+  "name": "${activeDoc.name.replace(".pdf", "")}",
+  "description": "Short overall description summarizing the paper's key theme and findings.",
+  "children": [
+    {
+      "name": "Section Name",
+      "description": "1 to 3 sentence summary of what this section covers.",
+      "children": [
+        {
+          "name": "Concept, Dataset, or Finding",
+          "description": "Short description of this specific item."
+        }
+      ]
+    }
+  ]
+}
+
+Please ensure that:
+1. The first-level children MUST correspond to major sections: Abstract, Introduction, Problem Statement, Methodology, Architecture, Experiments, Results, Discussion, Limitations, Future Work, and Conclusion. (Synthesize descriptions if any are missing or merged in the text).
+2. Each section should have 2-4 key child nodes representing specific concepts, datasets, algorithms, equations, results, or findings from the paper text.
+3. Return ONLY a valid JSON object. Do not include markdown code block formatting (like \`\`\`json). Just the raw JSON.
+
+Here is the paper text:
+${textSnippet}`;
+
+        const apiPayload = [{ role: 'user', parts: [{ text: prompt }] }];
+        
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.selectedModel}:generateContent?key=${state.apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: apiPayload,
+            generationConfig: { temperature: 0.1 }
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message || "HTTP Error");
+
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error("Empty response from Gemini.");
+
+        const mindMapJson = parseStructuredJson(rawText);
+        activeDoc.mindMap = mindMapJson;
+        
+        drawMindMap(mindMapJson);
+        showToast("Mind map generated successfully!", "success");
+      } catch (err) {
+        console.error("Mind Map generation failed:", err);
+        let errorMsg = `Mind Map Generation failed: ${err.message}`;
+        if (err.message && (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('limit') || err.message.toLowerCase().includes('exhausted') || err.message.includes('429'))) {
+          errorMsg = "Quota Exceeded. Try switching to a Flash model (e.g. Gemini 2.0 Flash) in the top-right header!";
+        }
+        showToast(errorMsg, "error");
+        switchViewerMode('pdf');
+      } finally {
+        overlay.style.display = 'none';
+      }
+    }
+
+    async function generatePresentationForDoc(activeDoc) {
+      if (!state.connected) {
+        showToast("Connect your Gemini API Key first.", "error");
+        switchViewerMode('pdf');
+        return;
+      }
+      if (activeDoc.status !== 'success') {
+        showToast("Please wait for PDF extraction to complete.", "warning");
+        switchViewerMode('pdf');
+        return;
+      }
+
+      const overlay = document.getElementById('presentation-loading-overlay');
+      overlay.style.display = 'flex';
+
+      try {
+        const textSnippet = activeDoc.extractedText;
+        const prompt = `You are ScholarNote, an expert academic presenter. Create a professional, minimalist slide deck based on the research paper provided below.
+
+The JSON schema must be exactly a JSON array of slide objects:
+[
+  {
+    "type": "title",
+    "title": "Full Research Paper Title",
+    "subtitle": "Academic Presentation & Summary"
+  },
+  {
+    "type": "content",
+    "title": "Research Motivation",
+    "bullets": [
+      "Brief bullet summarizing the motivation or context",
+      "Brief bullet on why this work is critical"
+    ]
+  },
+  {
+    "type": "content",
+    "title": "Problem Statement",
+    "bullets": [
+      "Core problem definition being addressed",
+      "Shortcomings of existing solutions"
+    ]
+  },
+  {
+    "type": "content",
+    "title": "Methodology",
+    "bullets": [
+      "Key theoretical approach or proposed method",
+      "Core mathematical or conceptual formulation"
+    ]
+  },
+  ...
+]
+
+Ensure you include slides for:
+- Title Slide
+- Research Motivation
+- Problem Statement
+- Background (or Related Work)
+- Methodology
+- System Architecture (if applicable)
+- Dataset(s) (if applicable)
+- Experimental Setup
+- Results (metrics, performance comparison)
+- Key Contributions
+- Limitations
+- Future Work
+- Conclusion
+
+Keep text minimal: use short bullet points (maximum 15 words per bullet, 2-5 bullets per slide) suitable for display, rather than long paragraphs. Avoid copying verbatim, summarize academically.
+Return ONLY valid JSON. Do not include markdown code block formatting (like \`\`\`json).
+
+Here is the paper text:
+${textSnippet}`;
+
+        const apiPayload = [{ role: 'user', parts: [{ text: prompt }] }];
+        
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.selectedModel}:generateContent?key=${state.apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: apiPayload,
+            generationConfig: { temperature: 0.1 }
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message || "HTTP Error");
+
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error("Empty response from Gemini.");
+
+        const slidesJson = parseStructuredJsonArray(rawText);
+        activeDoc.presentation = slidesJson;
+        state.activeSlidesData = slidesJson;
+        
+        renderSlideThumbnails();
+        renderSlide(0);
+        showToast("Presentation generated successfully!", "success");
+      } catch (err) {
+        console.error("Presentation generation failed:", err);
+        let errorMsg = `Presentation Generation failed: ${err.message}`;
+        if (err.message && (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('limit') || err.message.toLowerCase().includes('exhausted') || err.message.includes('429'))) {
+          errorMsg = "Quota Exceeded. Try switching to a Flash model (e.g. Gemini 2.0 Flash) in the top-right header!";
+        }
+        showToast(errorMsg, "error");
+        switchViewerMode('pdf');
+      } finally {
+        overlay.style.display = 'none';
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 12. D3 MIND MAP RENDERING & CONTROLS
+    // -------------------------------------------------------------
+    function drawMindMap(data) {
+      const container = document.getElementById('mindmap-canvas-container');
+      container.innerHTML = '<svg id="mindmap-svg"></svg>';
+      
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      
+      const svg = d3.select("#mindmap-svg");
+      const g = svg.append("g").attr("class", "mindmap-g");
+      
+      // Set up zoom
+      const zoom = d3.zoom()
+        .scaleExtent([0.1, 3])
+        .on("zoom", (event) => {
+          g.attr("transform", event.transform);
+        });
+      svg.call(zoom);
+      
+      state.d3Zoom = zoom;
+      state.d3Svg = svg;
+      state.d3G = g;
+
+      // Add definitions for gradients
+      const defs = svg.append("defs");
+
+      // Central node gradient
+      const gradCentral = defs.append("linearGradient")
+        .attr("id", "grad-central")
+        .attr("x1", "0%").attr("y1", "0%")
+        .attr("x2", "100%").attr("y2", "100%");
+      gradCentral.append("stop").attr("offset", "0%").attr("stop-color", "#4f46e5");
+      gradCentral.append("stop").attr("offset", "100%").attr("stop-color", "#6366f1");
+
+      // Section node gradient
+      const gradSection = defs.append("linearGradient")
+        .attr("id", "grad-section")
+        .attr("x1", "0%").attr("y1", "0%")
+        .attr("x2", "100%").attr("y2", "100%");
+      gradSection.append("stop").attr("offset", "0%").attr("stop-color", "#0891b2");
+      gradSection.append("stop").attr("offset", "100%").attr("stop-color", "#06b6d4");
+
+      // Construct hierarchy
+      const root = d3.hierarchy(data, d => d.children);
+      root.x0 = height / 2;
+      root.y0 = 0;
+      
+      // Start collapsed deeper than sections
+      root.descendants().forEach(d => {
+        if (d.depth > 0) {
+          d._children = d.children;
+          d.children = null;
+        }
+      });
+
+      state.d3Root = root;
+      updateTree(root);
+      recenterMindMap(false);
+
+      // Close drawer initially
+      document.getElementById('mindmap-details-drawer').classList.remove('open');
+      
+      // Details Drawer close event
+      document.getElementById('btn-close-details-drawer').onclick = () => {
+        document.getElementById('mindmap-details-drawer').classList.remove('open');
+      };
+    }
+
+    function updateTree(source) {
+      const svg = d3.select("#mindmap-svg");
+      const g = svg.select(".mindmap-g");
+      if (!svg.node() || !state.d3Root) return;
+
+      const treemap = d3.tree().nodeSize([70, 240]);
+      
+      const treeData = treemap(state.d3Root);
+      const nodes = treeData.descendants();
+      const links = treeData.links();
+
+      nodes.forEach(d => {
+        d.y = d.depth * 250;
+      });
+
+      // --- NODES ---
+      let i = 0;
+      const node = g.selectAll('g.node')
+        .data(nodes, d => d.id || (d.id = ++i));
+
+      const nodeEnter = node.enter().append('g')
+        .attr('class', 'node')
+        .attr('transform', d => `translate(${source.y0 || 0},${source.x0 || 0})`)
+        .on('click', (event, d) => {
+          toggleNode(event, d);
+        })
+        .on('mouseover', (event, d) => {
+          showNodeDetails(d);
+          highlightPath(d);
+        })
+        .on('mouseout', () => {
+          clearPathHighlight();
+        });
+
+      nodeEnter.append('rect')
+        .attr('rx', 8)
+        .attr('ry', 8)
+        .attr('x', -90)
+        .attr('y', -22)
+        .attr('width', 180)
+        .attr('height', 44)
+        .style("fill", d => {
+          if (d.depth === 0) return "url(#grad-central)";
+          if (d.depth === 1) return "url(#grad-section)";
+          return "#1e293b";
+        })
+        .style("stroke", d => {
+          if (d.depth === 0) return "#6366f1";
+          if (d.depth === 1) return "#06b6d4";
+          return "#475569";
+        })
+        .style("stroke-width", "1.5px");
+
+      nodeEnter.append('text')
+        .attr('dy', '.35em')
+        .attr('x', 0)
+        .attr('text-anchor', 'middle')
+        .text(d => {
+          const name = d.data.name || '';
+          return name.length > 22 ? name.substring(0, 20) + "..." : name;
+        })
+        .style("fill", "#ffffff")
+        .style("font-size", "11px")
+        .style("font-weight", d => d.depth < 2 ? "600" : "400")
+        .style("pointer-events", "none");
+
+      nodeEnter.append('circle')
+        .attr('class', 'node-toggle-indicator')
+        .attr('cx', 90)
+        .attr('cy', 0)
+        .attr('r', 6)
+        .style('fill', '#0b0f19')
+        .style('stroke', d => d.depth === 0 ? '#6366f1' : '#06b6d4')
+        .style('stroke-width', '1.5px')
+        .style('display', d => (d.children || d._children) ? 'block' : 'none');
+
+      const nodeUpdate = nodeEnter.merge(node);
+
+      nodeUpdate.transition()
+        .duration(300)
+        .attr('transform', d => `translate(${d.y},${d.x})`);
+
+      nodeUpdate.select('rect')
+        .style("stroke-width", d => d._children ? "3px" : "1.5px")
+        .style("filter", d => d._children ? "drop-shadow(0 0 6px rgba(99, 102, 241, 0.5))" : "none");
+
+      nodeUpdate.select('circle.node-toggle-indicator')
+        .style('fill', d => d._children ? '#6366f1' : '#0b0f19')
+        .style('stroke', d => d._children ? '#ffffff' : (d.depth === 0 ? '#6366f1' : '#06b6d4'));
+
+      node.exit().transition()
+        .duration(300)
+        .attr('transform', d => `translate(${source.y},${source.x})`)
+        .remove();
+
+      // --- LINKS ---
+      const link = g.selectAll('path.link')
+        .data(links, d => d.target.id);
+
+      const linkEnter = link.enter().insert('path', 'g')
+        .attr('class', 'link')
+        .attr('d', () => {
+          const o = { x: source.x0 || 0, y: source.y0 || 0 };
+          return diagonal(o, o);
+        });
+
+      const linkUpdate = linkEnter.merge(link);
+
+      linkUpdate.transition()
+        .duration(300)
+        .attr('d', d => diagonal(d.source, d.target));
+
+      link.exit().transition()
+        .duration(300)
+        .attr('d', d => {
+          const o = { x: source.x, y: source.y };
+          return diagonal(o, o);
+        })
+        .remove();
+
+      nodes.forEach(d => {
+        d.x0 = d.x;
+        d.y0 = d.y;
+      });
+
+      function diagonal(s, d) {
+        return `M ${s.y} ${s.x}
+                C ${(s.y + d.y) / 2} ${s.x},
+                  ${(s.y + d.y) / 2} ${d.x},
+                  ${d.y} ${d.x}`;
+      }
+    }
+
+    function toggleNode(event, d) {
+      if (d.children) {
+        d._children = d.children;
+        d.children = null;
+      } else {
+        d.children = d._children;
+        d._children = null;
+      }
+      updateTree(d);
+    }
+
+    function recenterMindMap(animate = true) {
+      if (!state.d3Svg || !state.d3Zoom || !state.d3Root) return;
+      
+      const width = state.d3Svg.node().clientWidth;
+      const height = state.d3Svg.node().clientHeight;
+      
+      const transform = d3.zoomIdentity
+        .translate(100, height / 2)
+        .scale(0.85);
+
+      if (animate) {
+        state.d3Svg.transition().duration(400).call(state.d3Zoom.transform, transform);
+      } else {
+        state.d3Svg.call(state.d3Zoom.transform, transform);
+      }
+    }
+
+    function showNodeDetails(d) {
+      const drawer = document.getElementById('mindmap-details-drawer');
+      
+      let typeText = "Concept Detail";
+      if (d.depth === 0) typeText = "Paper Title";
+      if (d.depth === 1) typeText = "Main Section Summary";
+
+      document.getElementById('node-details-title').innerText = d.data.name;
+      document.getElementById('node-details-type').innerText = typeText;
+      document.getElementById('node-details-desc').innerText = d.data.description || "Hover or select nodes to inspect information.";
+      
+      drawer.classList.add('open');
+    }
+
+    function highlightPath(d) {
+      const ancestors = d.ancestors();
+      
+      d3.selectAll("path.link")
+        .style("stroke", linkData => ancestors.includes(linkData.target) ? "#06b6d4" : "rgba(255, 255, 255, 0.05)")
+        .style("stroke-width", linkData => ancestors.includes(linkData.target) ? "3.5px" : "1.5px");
+
+      d3.selectAll("g.node rect")
+        .style("opacity", nodeData => (ancestors.includes(nodeData) || nodeData.descendants().includes(d)) ? "1" : "0.35");
+    }
+
+    function clearPathHighlight() {
+      d3.selectAll("path.link")
+        .style("stroke", "rgba(255, 255, 255, 0.08)")
+        .style("stroke-width", "1.5px");
+
+      d3.selectAll("g.node rect")
+        .style("opacity", "1");
+    }
+
+    function toggleFullscreenMindmap() {
+      const container = document.getElementById('mindmap-canvas-container');
+      if (!document.fullscreenElement) {
+        container.requestFullscreen().catch(err => showToast("Fullscreen blocked: " + err.message, "error"));
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    async function regenerateMindMap() {
+      const activeDoc = state.documents.find(d => d.id === state.selectedDocId);
+      if (!activeDoc) return;
+      activeDoc.mindMap = null;
+      await generateMindMapForDoc(activeDoc);
+    }
+
+    // -------------------------------------------------------------
+    // 13. PRESENTATION SLIDES VIEWER & EXPORTS
+    // -------------------------------------------------------------
+    function renderSlide(index) {
+      const slides = state.activeSlidesData;
+      if (!slides || slides.length === 0) return;
+
+      if (index < 0 || index >= slides.length) return;
+
+      state.activeSlideIndex = index;
+      const slide = slides[index];
+      const contentEl = document.getElementById('slide-frame-content');
+      
+      contentEl.innerHTML = '';
+      document.getElementById('slide-counter').innerText = `Slide ${index + 1} of ${slides.length}`;
+      
+      document.getElementById('btn-prev-slide').disabled = index === 0;
+      document.getElementById('btn-next-slide').disabled = index === slides.length - 1;
+
+      if (slide.type === 'title') {
+        contentEl.className = 'slide-frame-body title-layout';
+        contentEl.innerHTML = `
+          <div class="slide-title-large">${slide.title}</div>
+          <div class="slide-subtitle-large">${slide.subtitle || 'Research Paper Summary Presentation'}</div>
+        `;
+      } else {
+        contentEl.className = 'slide-frame-body content-layout';
+        let listHtml = '<ul>';
+        (slide.bullets || []).forEach(b => {
+          listHtml += `<li>${b}</li>`;
+        });
+        listHtml += '</ul>';
+
+        contentEl.innerHTML = `
+          <div class="slide-title-standard">${slide.title}</div>
+          <div class="slide-bullets">${listHtml}</div>
+        `;
+      }
+
+      // Sync active states on thumbnails
+      const thumbs = document.querySelectorAll('.slide-thumbnail');
+      thumbs.forEach((t, i) => {
+        t.classList.toggle('active', i === index);
+        if (i === index) {
+          t.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        }
+      });
+    }
+
+    function renderSlideThumbnails() {
+      const strip = document.getElementById('slide-thumbnail-strip');
+      strip.innerHTML = '';
+
+      const slides = state.activeSlidesData;
+      if (!slides) return;
+
+      slides.forEach((slide, idx) => {
+        const card = document.createElement('div');
+        card.className = `slide-thumbnail ${idx === state.activeSlideIndex ? 'active' : ''}`;
+        card.onclick = () => renderSlide(idx);
+
+        let bodyHtml = '';
+        if (slide.type === 'title') {
+          bodyHtml = `
+            <div style="font-size: 7px; font-weight: 700; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 4px; text-align: center;">
+              <div>${slide.title.substring(0, 15)}...</div>
+            </div>
+          `;
+        } else {
+          bodyHtml = `
+            <div style="font-size: 6px; text-align: left; padding: 4px; overflow: hidden; height: 100%;">
+              <div style="font-weight: 700; border-bottom: 0.5px solid rgba(255,255,255,0.1); padding-bottom: 1px; margin-bottom: 2px;">${slide.title.substring(0, 15)}...</div>
+              <div style="opacity: 0.6;">• ${slide.bullets?.[0]?.substring(0, 18) || ''}...</div>
+            </div>
+          `;
+        }
+        card.innerHTML = bodyHtml;
+        strip.appendChild(card);
+      });
+    }
+
+    function toggleFullscreenSlides() {
+      const container = document.getElementById('slide-frame-container');
+      if (!document.fullscreenElement) {
+        container.requestFullscreen().catch(err => showToast("Fullscreen blocked: " + err.message, "error"));
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    function printPresentation() {
+      const slides = state.activeSlidesData;
+      if (!slides || slides.length === 0) return;
+
+      let printContainer = document.getElementById('print-slides-container');
+      if (!printContainer) {
+        printContainer = document.createElement('div');
+        printContainer.id = 'print-slides-container';
+        document.body.appendChild(printContainer);
+      }
+      printContainer.innerHTML = '';
+
+      slides.forEach(slide => {
+        const page = document.createElement('div');
+        page.className = 'print-slide';
+
+        if (slide.type === 'title') {
+          page.innerHTML = `
+            <div class="print-slide-title-large">${slide.title}</div>
+            <div class="print-slide-subtitle-large">${slide.subtitle || ''}</div>
+          `;
+        } else {
+          let listHtml = '<ul>';
+          (slide.bullets || []).forEach(b => {
+            listHtml += `<li>${b}</li>`;
+          });
+          listHtml += '</ul>';
+
+          page.innerHTML = `
+            <div class="print-slide-title-standard">${slide.title}</div>
+            <div class="print-slide-bullets">${listHtml}</div>
+          `;
+        }
+        printContainer.appendChild(page);
+      });
+
+      window.print();
+    }
+
+    function downloadPresentationPptx() {
+      const slides = state.activeSlidesData;
+      if (!slides || slides.length === 0) return;
+
+      const activeDoc = state.documents.find(d => d.id === state.selectedDocId);
+      const name = activeDoc ? activeDoc.name.replace(".pdf", "") : "presentation";
+
+      try {
+        const pptx = new PptxGenJS();
+        pptx.layout = 'LAYOUT_16x9';
+
+        slides.forEach((slideData, idx) => {
+          const slide = pptx.addSlide();
+          slide.background = { fill: "F8FAFC" }; // Sleek light background
+
+          if (slideData.type === 'title') {
+            // Draw top bar
+            slide.addShape(pptx.shapes.RECTANGLE, {
+              x: 0, y: 0, w: 10, h: 0.15,
+              fill: { color: "4F46E5" }
+            });
+            // Title
+            slide.addText(slideData.title, {
+              x: 1.0, y: 2.0, w: 8.0, h: 1.6,
+              fontSize: 32, bold: true, color: "0F172A",
+              fontFace: "Arial", align: "center", valign: "middle"
+            });
+            // Subtitle
+            slide.addText(slideData.subtitle || "Research paper summary deck", {
+              x: 1.0, y: 3.8, w: 8.0, h: 0.8,
+              fontSize: 16, color: "64748B",
+              fontFace: "Arial", align: "center"
+            });
+          } else {
+            // Content
+            slide.addShape(pptx.shapes.RECTANGLE, {
+              x: 0, y: 0, w: 10, h: 0.1,
+              fill: { color: "06B6D4" }
+            });
+            // Slide Title
+            slide.addText(slideData.title, {
+              x: 0.8, y: 0.5, w: 8.4, h: 0.8,
+              fontSize: 24, bold: true, color: "0F172A",
+              fontFace: "Arial", valign: "middle"
+            });
+            // Line
+            slide.addShape(pptx.shapes.LINE, {
+              x: 0.8, y: 1.2, w: 8.4, h: 0,
+              line: { color: "E2E8F0", width: 1 }
+            });
+            // Bullets
+            const bulletObjs = (slideData.bullets || []).map(text => ({
+              text: text, options: { bullet: true, indentLevel: 0 }
+            }));
+            slide.addText(bulletObjs, {
+              x: 0.8, y: 1.6, w: 8.4, h: 5.0,
+              fontSize: 15, color: "334155",
+              fontFace: "Arial", lineSpacing: 28, valign: "top"
+            });
+          }
+
+          // Footer
+          slide.addText(`Slide ${idx + 1} of ${slides.length} | ScholarNote`, {
+            x: 0.8, y: 7.0, w: 8.4, h: 0.3,
+            fontSize: 9, color: "94A3B8",
+            fontFace: "Arial", align: "right"
+          });
+        });
+
+        pptx.writeFile({ fileName: `${name}_presentation.pptx` })
+          .then(() => showToast("PowerPoint download started!", "success"))
+          .catch(err => showToast("PPTX export failed: " + err.message, "error"));
+      } catch (e) {
+        showToast("PowerPoint generation error: " + e.message, "error");
+      }
+    }
+
+    async function regeneratePresentation() {
+      const activeDoc = state.documents.find(d => d.id === state.selectedDocId);
+      if (!activeDoc) return;
+      activeDoc.presentation = null;
+      await generatePresentationForDoc(activeDoc);
+    }
+
+    // -------------------------------------------------------------
+    // 14. DATA PARSERS & HELPERS
+    // -------------------------------------------------------------
+    function parseStructuredJson(text) {
+      let cleaned = text.trim();
+      if (cleaned.startsWith("```")) {
+        cleaned = cleaned.replace(/^```json\s*/i, "").replace(/^```\s*/i, "");
+        cleaned = cleaned.replace(/```\s*$/, "");
+      }
+      const start = cleaned.indexOf("{");
+      const end = cleaned.lastIndexOf("}");
+      if (start !== -1 && end !== -1 && end > start) {
+        cleaned = cleaned.substring(start, end + 1);
+      }
+      return JSON.parse(cleaned.trim());
+    }
+
+    function parseStructuredJsonArray(text) {
+      let cleaned = text.trim();
+      if (cleaned.startsWith("```")) {
+        cleaned = cleaned.replace(/^```json\s*/i, "").replace(/^```\s*/i, "");
+        cleaned = cleaned.replace(/```\s*$/, "");
+      }
+      const start = cleaned.indexOf("[");
+      const end = cleaned.lastIndexOf("]");
+      if (start !== -1 && end !== -1 && end > start) {
+        cleaned = cleaned.substring(start, end + 1);
+      }
+      return JSON.parse(cleaned.trim());
+    }
+
+    // Add keyboard shortcuts for presentation viewer
+    document.addEventListener('keydown', (e) => {
+      if (state.viewerMode === 'presentation' && state.activeSlidesData) {
+        if (e.key === 'ArrowRight' || e.key === ' ') {
+          e.preventDefault();
+          if (state.activeSlideIndex < state.activeSlidesData.length - 1) {
+            renderSlide(state.activeSlideIndex + 1);
+          }
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (state.activeSlideIndex > 0) {
+            renderSlide(state.activeSlideIndex - 1);
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
